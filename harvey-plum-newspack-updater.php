@@ -7,7 +7,9 @@
  * Author: Harvey Plum
  * Author URI: https://harveyplum.com
  * GitHub Plugin URI: https://github.com/HarveyPlum/harvey-plum-newspack-updater
+ * Update URI: https://github.com/HarveyPlum/harvey-plum-newspack-updater
  * Primary Branch: main
+ * Release Asset: true
  * Requires at least: 6.0
  * Requires PHP: 7.4
  *
