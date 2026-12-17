@@ -2,7 +2,7 @@
 Contributors: harveyplum
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 0.2.4
+Stable tag: 0.2.5
 License: GPLv2 or later
 
 Updates installed Newspack plugins and themes from either legacy component repositories or Automattic/newspack-workspace tags.
@@ -13,6 +13,7 @@ This plugin adds update checks for these Newspack components:
 
 * newspack-plugin, mapped to the `newspack` workspace tag prefix.
 * newspack-blocks, mapped to the `newspack-blocks` workspace tag prefix.
+* newspack-content-blocks, mapped to the `newspack-content-blocks` workspace tag prefix.
 * newspack-theme, mapped to the `newspack-theme` workspace tag prefix.
 * newspack-popups, mapped to the `newspack-popups` workspace tag prefix.
 * newspack-newsletters, mapped to the `newspack-newsletters` workspace tag prefix.
@@ -22,6 +23,8 @@ The updater has two source modes:
 
 * Unified newspack-workspace mode, which queries `Automattic/newspack-workspace` releases and tags.
 * Legacy mode, which queries the former individual component repositories.
+
+Newspack Content Blocks has no legacy repository. In both modes, the updater checks workspace releases for `newspack-content-blocks.zip`. It tracks the original Newspack Blocks separately and does not switch plugins or change activation status.
 
 GitHub-generated source zipballs are not used as install packages. WordPress is only offered a package when the updater finds a ready-to-use ZIP release asset or a matching ZIP URL in the configured manifest.
 
@@ -54,6 +57,10 @@ Example:
 Supported package fields are `package_url`, `package`, `zip`, `download_url`, or `url`. Supported tag fields are `tag` or `tag_name`.
 
 == Changelog ==
+
+= 0.2.5 =
+* Add manual updates for installed Newspack Content Blocks in both source modes.
+* Keep the original Newspack Blocks on its own release and package path.
 
 = 0.2.4 =
 * Added GitHub update metadata and standardized Harvey Plum branding.

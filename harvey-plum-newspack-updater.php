@@ -3,7 +3,7 @@
  * Plugin Name: Harvey Plum Newspack Updater
  * Plugin URI: https://harveyplum.com
  * Description: Updates installed Newspack plugins and themes from legacy component repositories or Automattic/newspack-workspace release tags.
- * Version: 0.2.4
+ * Version: 0.2.5
  * Author: Harvey Plum
  * Author URI: https://harveyplum.com
  * GitHub Plugin URI: https://github.com/HarveyPlum/harvey-plum-newspack-updater
@@ -29,7 +29,7 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 		const CACHE_KEY        = 'hpnup_release_cache';
 		const DEBUG_OPTION_KEY = 'hpnup_debug';
 		const WORKSPACE_REPO   = 'Automattic/newspack-workspace';
-		const VERSION          = '0.2.4';
+		const VERSION          = '0.2.5';
 
 		/**
 		 * Register hooks.
@@ -68,6 +68,13 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 					'legacy_repo'          => 'Automattic/newspack-blocks',
 					'workspace_tag_prefix' => 'newspack-blocks',
 					'plugin_files'         => array( 'newspack-blocks/newspack-blocks.php' ),
+				),
+				'newspack-content-blocks' => array(
+					'label'                => 'Newspack Content Blocks',
+					'type'                 => 'plugin',
+					'legacy_repo'          => '',
+					'workspace_tag_prefix' => 'newspack-content-blocks',
+					'plugin_files'         => array( 'newspack-content-blocks/newspack-content-blocks.php' ),
 				),
 				'newspack-theme'       => array(
 					'label'                => 'Newspack Theme',
@@ -214,6 +221,7 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 									<option value="legacy" <?php selected( $options['mode'], 'legacy' ); ?>>Legacy individual repositories</option>
 								</select>
 								<p class="description">Workspace mode reads releases and tags from Automattic/newspack-workspace, then maps component tag prefixes back to installed WordPress packages.</p>
+								<p class="description">Newspack Content Blocks uses workspace releases in both modes because it has no legacy repository.</p>
 							</td>
 						</tr>
 						<tr>
@@ -771,9 +779,10 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 		 * @param array<string,array<string,mixed>> $manifest Manifest data.
 		 * @param array<string,mixed>               $options Options.
 		 * @param array<string,mixed>               $debug Debug collector.
+		 * @param string                            $only_component Limit legacy fallback to this component's releases.
 		 * @return array<string,array<string,mixed>>
 		 */
-		private static function discover_workspace_releases( $manifest, $options, &$debug ) {
+		private static function discover_workspace_releases( $manifest, $options, &$debug, $only_component = '' ) {
 			$releases_url = 'https://api.github.com/repos/' . self::WORKSPACE_REPO . '/releases?per_page=100';
 			$tags_url     = 'https://api.github.com/repos/' . self::WORKSPACE_REPO . '/tags?per_page=100';
 			$components   = array();
@@ -786,7 +795,7 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 					}
 					$tag = isset( $release['tag_name'] ) ? (string) $release['tag_name'] : '';
 					$component_key = self::component_from_workspace_tag( $tag );
-					if ( empty( $component_key ) ) {
+					if ( empty( $component_key ) || ( '' !== $only_component && $component_key !== $only_component ) ) {
 						continue;
 					}
 					if ( ( 'newspack-theme' === $component_key || empty( $options['include_prereleases'] ) ) && ! empty( $release['prerelease'] ) ) {
@@ -810,6 +819,11 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 				}
 			}
 
+			// Legacy discovery merges the manifest after collecting all components.
+			if ( '' !== $only_component ) {
+				return $components;
+			}
+
 			$tags = self::github_get_json( $tags_url, $options, $debug );
 			if ( is_array( $tags ) ) {
 				foreach ( $tags as $tag_data ) {
@@ -817,7 +831,7 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 						continue;
 					}
 					$tag = (string) $tag_data['name'];
-					if ( 'newspack-theme' === self::component_from_workspace_tag( $tag ) ) {
+					if ( in_array( self::component_from_workspace_tag( $tag ), array( 'newspack-theme', 'newspack-content-blocks' ), true ) ) {
 						continue;
 					}
 					self::add_candidate_for_tag(
@@ -852,6 +866,12 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 			$components = array();
 
 			foreach ( self::components() as $component_key => $component ) {
+				if ( empty( $component['legacy_repo'] ) ) {
+					if ( self::get_installed_component( $component_key, $component ) ) {
+						$components += self::discover_workspace_releases( $manifest, $options, $debug, $component_key );
+					}
+					continue;
+				}
 				$repo         = $component['legacy_repo'];
 				$releases_url = 'https://api.github.com/repos/' . $repo . '/releases?per_page=20';
 				$tags_url     = 'https://api.github.com/repos/' . $repo . '/tags?per_page=20';
@@ -947,6 +967,15 @@ if ( ! class_exists( 'Harvey_Plum_Newspack_Updater' ) ) {
 			}
 
 			$candidate['version']     = $version;
+			// Never accept the original Blocks ZIP as a single-asset fallback for Content Blocks.
+			if ( 'newspack-content-blocks' === $component_key ) {
+				$candidate['assets'] = array_filter(
+					$candidate['assets'],
+					static function ( $asset ) {
+						return isset( $asset['name'] ) && 'newspack-content-blocks.zip' === $asset['name'];
+					}
+				);
+			}
 			$candidate['asset_packages'] = self::collect_asset_packages( isset( $candidate['assets'] ) ? $candidate['assets'] : array() );
 			$candidate['package_url'] = self::asset_package_url( isset( $candidate['assets'] ) ? $candidate['assets'] : array(), $component_key, $component['workspace_tag_prefix'] );
 			unset( $candidate['assets'] );
